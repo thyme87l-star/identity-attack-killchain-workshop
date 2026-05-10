@@ -1,0 +1,20 @@
+// WinRM 横展開検知（Medium）
+// MITRE ATT&CK: T1021.006
+// WinRM の有効化後に横展開接続が行われるパターンを検出する
+
+let _winrmStartEvents = DeviceProcessEvents
+    | where (FileName =~ "winrm.cmd" and ProcessCommandLine has "quickconfig")
+        or (FileName =~ "sc.exe" and ProcessCommandLine has_all ("start", "WinRM"))
+        or (FileName =~ "powershell.exe" and ProcessCommandLine has_any ("Enable-PSRemoting", "Start-Service WinRM", "Set-WSManQuickConfig"))
+    | project WinRMTime = Timestamp, DeviceName, WinRMProcess = FileName, WinRMCommandLine = ProcessCommandLine;
+let _winrmConnections = DeviceNetworkEvents
+    | where RemotePort in (5985, 5986)
+    | where ActionType == "ConnectionSuccess"
+    | project ConnTime = Timestamp, DeviceName, RemoteIP, RemotePort,
+        InitiatingProcessFileName;
+_winrmStartEvents
+| join kind=inner (_winrmConnections) on DeviceName
+| where ConnTime between (WinRMTime .. (WinRMTime + 30m))
+| project WinRMTime, ConnTime, DeviceName, WinRMProcess, WinRMCommandLine,
+    RemoteIP, RemotePort, InitiatingProcessFileName
+| extend TimeDeltaSec = datetime_diff("second", ConnTime, WinRMTime)

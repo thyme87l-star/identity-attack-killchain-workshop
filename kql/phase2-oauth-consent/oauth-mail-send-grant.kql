@@ -1,0 +1,15 @@
+// Mail.Send 権限を持つ新規 OAuth アプリ検知（High）
+// MITRE ATT&CK: T1098.001, T1528
+// Mail.Send 権限が付与された新規アプリを検出する（BEC の前段階）
+
+AuditLogs
+| where OperationName == "Add delegated permission grant"
+| mv-expand TargetResources
+| mv-expand TargetResources.modifiedProperties
+| extend PropName = tostring(TargetResources_modifiedProperties.displayName)
+| extend PropValue = tostring(TargetResources_modifiedProperties.newValue)
+| where PropName == "DelegatedPermissionGrant.Scope"
+| where PropValue has "Mail.Send"
+| extend InitiatedByUser = tostring(InitiatedBy.user.userPrincipalName)
+| extend AppName = tostring(TargetResources.displayName)
+| project TimeGenerated, AppName, InitiatedByUser, GrantedScopes = PropValue, Result

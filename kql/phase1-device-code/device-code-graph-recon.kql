@@ -1,0 +1,28 @@
+// Device Code + Graph API 偵察相関（High）
+// MITRE ATT&CK: T1528, T1087.004, T1114.002
+// Device Code サインイン後に不審な Graph API 呼び出しが行われたパターンを検出する
+
+let ExcludedApps = dynamic(["Microsoft Azure CLI", "Azure PowerShell", "Microsoft Azure PowerShell"]);
+let SuspiciousUserAgents = dynamic(["python-requests", "curl", "httpie", "Go-http-client", "axios", "node-fetch", "wget"]);
+let ReconEndpoints = dynamic(["/me", "/users", "/messages", "/mailFolders", "/messageRules", "/groups", "/domains", "/organization"]);
+let DeviceCodeSignIns = SigninLogs
+    | where AuthenticationProtocol == "deviceCode"
+    | where ResultType == "0"
+    | where AppDisplayName !in (ExcludedApps)
+    | project SignInTime = TimeGenerated, UserPrincipalName,
+        SignInIPAddress = IPAddress, AppDisplayName, CorrelationId;
+let SuspiciousGraphCalls = MicrosoftGraphActivityLogs
+    | where UserAgent has_any (SuspiciousUserAgents)
+    | where RequestUri has_any (ReconEndpoints)
+    | project GraphCallTime = TimeGenerated, RequestMethod, RequestUri,
+        ResponseStatusCode, GraphIPAddress = IPAddress, UserAgent;
+DeviceCodeSignIns
+| join kind=inner (SuspiciousGraphCalls) on $left.SignInIPAddress == $right.GraphIPAddress
+| where GraphCallTime between ((SignInTime - 15m) .. (SignInTime + 1h))
+| summarize
+    GraphAPICalls = make_list(pack("time", GraphCallTime, "method", RequestMethod, "uri", RequestUri, "status", ResponseStatusCode)),
+    GraphCallCount = count(), FirstGraphCall = min(GraphCallTime),
+    LastGraphCall = max(GraphCallTime), UniqueEndpoints = dcount(RequestUri)
+    by SignInTime, UserPrincipalName, AppDisplayName, SignInIPAddress, UserAgent, CorrelationId
+| project SignInTime, UserPrincipalName, AppDisplayName, SignInIPAddress,
+    UserAgent, GraphCallCount, UniqueEndpoints, FirstGraphCall, LastGraphCall, GraphAPICalls

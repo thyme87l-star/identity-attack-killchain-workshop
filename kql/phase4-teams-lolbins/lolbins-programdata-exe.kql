@@ -1,0 +1,20 @@
+// 非標準 ProgramData パスからの EXE 実行（Medium）
+// MITRE ATT&CK: T1574, T1036
+// DLL サイドローディングで使用される不審なパスからの EXE 実行を検出する
+
+let _suspiciousPaths = dynamic([
+    "\\ProgramData\\Adobe\\ARM\\", "\\ProgramData\\Microsoft\\DeviceSync\\",
+    "\\ProgramData\\Microsoft\\Crypto\\", "\\ProgramData\\Microsoft\\Network\\",
+    "\\ProgramData\\Windows\\", "\\ProgramData\\Sun\\", "\\ProgramData\\Intel\\"
+]);
+let _knownLegitProcesses = dynamic([
+    "MsMpEng.exe", "MsSense.exe", "SenseIR.exe", "SenseCncProxy.exe",
+    "MonitoringHost.exe", "WaAppAgent.exe", "WindowsAzureGuestAgent.exe"
+]);
+DeviceProcessEvents
+| where FolderPath has "\\ProgramData\\"
+| where FolderPath has_any (_suspiciousPaths)
+| where FileName !in~ (_knownLegitProcesses)
+| where FileName endswith ".exe"
+| project Timestamp, DeviceName, FileName, FolderPath, ProcessCommandLine,
+    InitiatingProcessFileName, AccountName, SHA256

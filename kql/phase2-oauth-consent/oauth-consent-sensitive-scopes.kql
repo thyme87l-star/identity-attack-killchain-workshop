@@ -1,0 +1,17 @@
+// 不審な OAuth アプリへの同意付与検知（High）
+// MITRE ATT&CK: T1566.002, T1528
+// 機微な権限（Mail.Read, Mail.Send 等）を持つアプリへの同意付与を検出する
+
+let SensitiveScopes = dynamic(["Mail.Read", "Mail.Send", "Mail.ReadWrite", "Files.ReadWrite.All", "Directory.Read.All", "User.Read.All", "Contacts.Read"]);
+AuditLogs
+| where OperationName == "Add delegated permission grant" or OperationName == "Consent to application"
+| extend InitiatedByUser = tostring(InitiatedBy.user.userPrincipalName)
+| extend InitiatedByIP = tostring(InitiatedBy.user.ipAddress)
+| extend TargetApp = tostring(TargetResources[0].displayName)
+| extend TargetAppId = tostring(TargetResources[0].id)
+| extend ModifiedProps = TargetResources[0].modifiedProperties
+| mv-expand ModifiedProps
+| where tostring(ModifiedProps.displayName) == "DelegatedPermissionGrant.Scope"
+| extend GrantedScopes = tostring(ModifiedProps.newValue)
+| where GrantedScopes has_any (SensitiveScopes)
+| project TimeGenerated, OperationName, InitiatedByUser, InitiatedByIP, TargetApp, TargetAppId, GrantedScopes, Result

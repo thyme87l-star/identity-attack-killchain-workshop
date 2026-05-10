@@ -1,0 +1,17 @@
+// Phone Link プロセス接触 + ネットワーク活動（High）
+// MITRE ATT&CK: T1041, T1111
+// Phone Link データアクセス後のネットワーク通信を相関検出する
+
+let PhoneLinkPSCommands = DeviceEvents
+| where ActionType == "PowerShellCommand"
+| where AdditionalFields contains "YourPhone" or AdditionalFields contains "PhoneExperienceHost" or AdditionalFields contains "notification.db"
+| project PSTime=Timestamp, DeviceName, PSCommand=tostring(parse_json(AdditionalFields).Command);
+let NetworkActivity = DeviceNetworkEvents
+| where ActionType in ("ConnectionSuccess", "ConnectionRequest")
+| where RemoteIPType != "Loopback"
+| where InitiatingProcessFileName == "powershell.exe"
+| project NetTime=Timestamp, DeviceName, RemoteIP, RemotePort, RemoteUrl;
+PhoneLinkPSCommands
+| join kind=inner NetworkActivity on DeviceName
+| where NetTime between (PSTime .. (PSTime + 5m))
+| project PSTime, NetTime, DeviceName, PSCommand, RemoteIP, RemotePort, RemoteUrl

@@ -1,0 +1,18 @@
+// SFA + 非準拠デバイスでの機微アプリアクセス（Medium）
+// MITRE ATT&CK: T1550, T1556
+// Cookie リプレイにより SFA でアクセスし CA が適用されないパターンを検出
+
+let SensitiveApps = dynamic(["OfficeHome", "Office 365 Exchange Online", "Microsoft Office",
+    "Microsoft Teams", "Microsoft SharePoint Online", "Microsoft Azure Portal"]);
+SigninLogs
+| where ResultType == 0
+| where IsInteractive == true
+| where AuthenticationRequirement == "singleFactorAuthentication"
+| where AppDisplayName in (SensitiveApps)
+| extend DeviceCompliant = tostring(DeviceDetail.isCompliant)
+| extend DeviceManaged = tostring(DeviceDetail.isManaged)
+| where DeviceCompliant == "false" and DeviceManaged == "false"
+| where ConditionalAccessStatus in ("notApplied", "")
+| project TimeGenerated, UserPrincipalName, IPAddress, Location,
+    AppDisplayName, AuthenticationRequirement, ConditionalAccessStatus,
+    tostring(DeviceDetail.browser) as Browser, tostring(DeviceDetail.operatingSystem) as OS

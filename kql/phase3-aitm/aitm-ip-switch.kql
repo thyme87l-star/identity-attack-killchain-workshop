@@ -1,0 +1,17 @@
+// 同一ユーザー短時間 IP 切替（High）
+// MITRE ATT&CK: T1539, T1550
+// セッション Cookie リプレイにより別 IP からアクセスするパターンを検出する
+
+let timeWindow = 10m;
+SigninLogs
+| where ResultType == 0
+| where IsInteractive == true
+| project TimeGenerated, UserPrincipalName, IPAddress, AppDisplayName, UserAgent, Location
+| sort by UserPrincipalName, TimeGenerated asc
+| serialize
+| extend PrevIP = prev(IPAddress), PrevTime = prev(TimeGenerated), PrevUser = prev(UserPrincipalName)
+| where UserPrincipalName == PrevUser
+| where IPAddress != PrevIP
+| where (TimeGenerated - PrevTime) <= timeWindow
+| project TimeGenerated, UserPrincipalName, CurrentIP = IPAddress, PreviousIP = PrevIP,
+    TimeDelta = (TimeGenerated - PrevTime), AppDisplayName, UserAgent, Location

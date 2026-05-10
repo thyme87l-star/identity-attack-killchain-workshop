@@ -1,0 +1,12 @@
+// Phone Link データアクセス via PowerShell（High）
+// MITRE ATT&CK: T1111, T1005
+// PowerShell 経由で Phone Link プロセスやデータにアクセスするパターンを検出する
+
+DeviceEvents
+| where ActionType == "PowerShellCommand"
+| where AdditionalFields contains "YourPhone" or AdditionalFields contains "PhoneExperienceHost" or AdditionalFields contains "PhoneLinkMultiWindow"
+| where AdditionalFields !contains "Get-AppxPackage"
+| extend Command = tostring(parse_json(AdditionalFields).Command)
+| where Command contains "Get-Content" or Command contains "Get-Process" or Command contains "Start-Process"
+    or Command contains "notification" or Command contains "OpenProcess" or Command contains "ReadProcessMemory"
+| project Timestamp, DeviceName, Command, InitiatingProcessFileName, InitiatingProcessCommandLine, AccountName

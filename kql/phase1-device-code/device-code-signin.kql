@@ -1,0 +1,19 @@
+// Device Code サインイン検知（Informational）
+// MITRE ATT&CK: T1528, T1566.002
+// 正規の Device Code フローを悪用したトークン窃取を検出する
+// 正規の CLI ツール（Azure CLI, Azure PowerShell）は除外する
+
+let ExcludedApps = dynamic(["Microsoft Azure CLI", "Azure PowerShell", "Microsoft Azure PowerShell"]);
+SigninLogs
+| where AuthenticationProtocol == "deviceCode"
+| where ResultType == "0"
+| where AppDisplayName !in (ExcludedApps)
+| extend
+    OS = tostring(DeviceDetail.operatingSystem),
+    Browser = tostring(DeviceDetail.browser),
+    IsCompliant = tostring(DeviceDetail.isCompliant),
+    IsManaged = tostring(DeviceDetail.isManaged)
+| project
+    TimeGenerated, UserPrincipalName, AppDisplayName, IPAddress,
+    OS, Browser, IsCompliant, IsManaged,
+    ConditionalAccessStatus, RiskLevelDuringSignIn, CorrelationId

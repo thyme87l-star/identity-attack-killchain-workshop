@@ -1,0 +1,16 @@
+// Add-Type によるメモリアクセス API コンパイル（High）
+// MITRE ATT&CK: T1111, T1059.001
+// csc.exe（C# コンパイラ）で OpenProcess/ReadProcessMemory API をコンパイルするパターンを検出
+
+DeviceProcessEvents
+| where FileName == "csc.exe"
+| where InitiatingProcessFileName == "powershell.exe"
+| join kind=inner (
+    DeviceEvents
+    | where ActionType == "PowerShellCommand"
+    | where AdditionalFields contains "OpenProcess" or AdditionalFields contains "ReadProcessMemory"
+        or AdditionalFields contains "kernel32" or AdditionalFields contains "DllImport"
+    | project PSTimestamp=Timestamp, DeviceName, Command=tostring(parse_json(AdditionalFields).Command)
+) on DeviceName
+| where abs(datetime_diff('second', Timestamp, PSTimestamp)) < 60
+| project Timestamp, DeviceName, ProcessCommandLine, Command

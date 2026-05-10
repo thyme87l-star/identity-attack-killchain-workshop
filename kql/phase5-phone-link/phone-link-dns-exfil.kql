@@ -1,0 +1,14 @@
+// DNS 窃取パターン検知（Medium）
+// MITRE ATT&CK: T1048.003
+// DNS サブドメインを使ったデータ窃取パターンを検出する
+
+DeviceEvents
+| where ActionType == "DnsQueryResponse" or ActionType == "DnsConnectionInspected"
+| where AdditionalFields contains "exfil" or AdditionalFields contains "c2"
+| project Timestamp, DeviceName, ActionType, AdditionalFields, InitiatingProcessFileName
+| union (
+    DeviceEvents
+    | where ActionType == "PowerShellCommand"
+    | where AdditionalFields contains "Resolve-DnsName" and (AdditionalFields contains "exfil" or AdditionalFields contains "c2" or AdditionalFields contains "Base64")
+    | project Timestamp, DeviceName, ActionType, AdditionalFields, InitiatingProcessFileName
+)

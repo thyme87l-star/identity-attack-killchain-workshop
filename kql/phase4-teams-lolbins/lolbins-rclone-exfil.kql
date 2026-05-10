@@ -1,0 +1,11 @@
+// Rclone / クラウド窃取ツール検知（High）
+// MITRE ATT&CK: T1567, T1048
+// Rclone 等のクラウドストレージ窃取ツールの実行を検出する
+
+let _exfilToolNames = dynamic(["rclone.exe", "rclone", "megacmd.exe", "megasync.exe"]);
+let _rcloneArgs = dynamic(["--transfers", "--checkers", "--buffer-size", "--bwlimit", "copy", "sync", "move", "lsd", "config"]);
+DeviceProcessEvents
+| where FileName in~ (_exfilToolNames)
+    or (ProcessCommandLine has_any (_rcloneArgs) and ProcessCommandLine has_any ("rclone", "mega"))
+| project Timestamp, DeviceName, FileName, FolderPath, ProcessCommandLine,
+    InitiatingProcessFileName, AccountName, SHA256

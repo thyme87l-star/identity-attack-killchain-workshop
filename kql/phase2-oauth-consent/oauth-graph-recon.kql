@@ -1,0 +1,15 @@
+// OAuth 経由の Graph API 偵察パターン検知（High）
+// MITRE ATT&CK: T1528, T1087.004
+// 同一 AppId から複数の偵察エンドポイントにアクセスするパターンを検出する
+
+let SuspiciousEndpoints = dynamic(["/me", "/me/messages", "/users", "/me/drive", "/me/contacts", "/organization"]);
+MicrosoftGraphActivityLogs
+| extend ParsedUri = tostring(split(RequestUri, "?")[0])
+| extend NormalizedUri = replace_regex(ParsedUri, @"https://graph\.microsoft\.com/(v1\.0|beta)/", "/")
+| where NormalizedUri has_any (SuspiciousEndpoints)
+| summarize EndpointsAccessed = make_set(NormalizedUri), EndpointCount = dcount(NormalizedUri),
+    TotalRequests = count(), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+    StatusCodes = make_set(ResponseStatusCode)
+    by AppId, IPAddress
+| where EndpointCount >= 3
+| project FirstSeen, LastSeen, AppId, IPAddress, EndpointCount, TotalRequests, EndpointsAccessed, StatusCodes

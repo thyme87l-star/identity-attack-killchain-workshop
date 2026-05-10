@@ -1,0 +1,17 @@
+// 非ブラウザ UserAgent での Office アプリアクセス（High）
+// MITRE ATT&CK: T1539, T1550
+// python-requests 等の非ブラウザ UA で Office アプリにサインインするパターンを検出
+
+let SuspiciousUA = dynamic(["python-requests", "python-urllib", "curl/", "httpie/", "Go-http-client", "Java/", "okhttp/", "axios/", "node-fetch"]);
+SigninLogs
+| where ResultType == 0
+| where IsInteractive == true
+| where AppDisplayName in ("OfficeHome", "Office 365 Exchange Online", "Microsoft Office",
+    "Microsoft Teams", "Microsoft SharePoint Online", "My Apps", "My Account")
+| extend UA = tostring(UserAgent)
+| extend DeviceBrowser = tostring(DeviceDetail.browser)
+| where UA has_any (SuspiciousUA) or DeviceBrowser has_any (SuspiciousUA)
+| extend DeviceOS = tostring(DeviceDetail.operatingSystem)
+| project TimeGenerated, UserPrincipalName, IPAddress, Location,
+    AppDisplayName, UserAgent, DeviceBrowser, DeviceOS,
+    RiskLevelDuringSignIn, ConditionalAccessStatus, CorrelationId

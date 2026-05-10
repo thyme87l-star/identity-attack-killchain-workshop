@@ -1,0 +1,21 @@
+// UserAgent 突変（ブラウザ → 非ブラウザ）（Medium）
+// MITRE ATT&CK: T1539, T1550
+// 同一ユーザーがブラウザ → 非ブラウザに切り替わるパターンを検出する
+
+let BrowserPattern = dynamic(["Mozilla/", "Chrome/", "Safari/", "Edge/", "Firefox/"]);
+let NonBrowserPattern = dynamic(["python-requests", "python-urllib", "curl/", "httpie/", "Go-http-client", "okhttp/", "axios/", "node-fetch"]);
+let BrowserSignins = SigninLogs
+| where ResultType == 0
+| where UserAgent has_any (BrowserPattern) and not(UserAgent has_any (NonBrowserPattern))
+| project BrowserTime = TimeGenerated, UserPrincipalName, IPAddress, BrowserUA = UserAgent;
+let NonBrowserSignins = SigninLogs
+| where ResultType == 0
+| where UserAgent has_any (NonBrowserPattern)
+| project NonBrowserTime = TimeGenerated, UserPrincipalName, IPAddress, NonBrowserUA = UserAgent;
+BrowserSignins
+| join kind=inner NonBrowserSignins on UserPrincipalName
+| where NonBrowserTime >= BrowserTime
+| where datetime_diff('minute', NonBrowserTime, BrowserTime) <= 120
+| project BrowserTime, NonBrowserTime, UserPrincipalName,
+    BrowserUA, NonBrowserUA,
+    TimeDeltaMinutes = datetime_diff('minute', NonBrowserTime, BrowserTime)

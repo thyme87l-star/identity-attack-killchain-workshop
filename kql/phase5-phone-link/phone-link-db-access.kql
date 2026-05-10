@@ -1,0 +1,11 @@
+// Phone Link 通知 DB ファイル変更（High）
+// MITRE ATT&CK: T1111
+// Phone Link の notification.db に対する非正規プロセスからのアクセスを検出する
+
+DeviceFileEvents
+| where ActionType in ("FileCreated", "FileModified")
+| where FolderPath contains "Microsoft.YourPhone" or FolderPath contains "PhoneExperienceHost"
+| where FileName endswith ".db" or FileName endswith ".db-wal" or FileName endswith ".sqlite" or FileName contains "notification"
+| where InitiatingProcessFileName !in ("PhoneExperienceHost.exe", "svchost.exe", "SearchIndexer.exe", "RuntimeBroker.exe")
+| project Timestamp, DeviceName, ActionType, FileName, FolderPath,
+    InitiatingProcessFileName, InitiatingProcessCommandLine, InitiatingProcessAccountName

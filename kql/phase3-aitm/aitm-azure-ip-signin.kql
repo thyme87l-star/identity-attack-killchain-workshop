@@ -1,0 +1,15 @@
+// Azure インフラ IP からの Office サインイン（Medium）
+// MITRE ATT&CK: T1566, T1539
+// Azure データセンター IP から Office にサインインするパターンを検出（Evilginx は Azure VM 上で稼働することが多い）
+
+let AzureASNs = dynamic(["AS8075", "AS12076"]);
+SigninLogs
+| where ResultType == 0
+| where IsInteractive == true
+| where AppDisplayName in ("OfficeHome", "Office 365 Exchange Online", "Microsoft Office",
+    "Microsoft Teams", "Microsoft SharePoint Online")
+| extend AutonomousSystemNumber = tostring(AutonomousSystemNumber)
+| where AutonomousSystemNumber has_any (AzureASNs)
+| project TimeGenerated, UserPrincipalName, IPAddress, Location,
+    AppDisplayName, UserAgent, AuthenticationRequirement,
+    AutonomousSystemNumber, CorrelationId
